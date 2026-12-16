@@ -2,6 +2,7 @@
 #include <Adafruit_SSD1306.h>
 #include <Wire.h>
 #include <Adafruit_Sensor.h>
+#include <Adafruit_BME280.h>
 #include <OneWire.h>
 #include <DallasTemperature.h>
 #include <SPI.h>
@@ -77,6 +78,28 @@ void printSerial(float t);
 // ==============================================================
 
 // ==============================================================
+//                          BME280 Sensor
+// --------------------------------------------------------------
+#define SEALEVELPRESSURE_HPA (1013.25) // hPa
+Adafruit_BME280 bme;
+
+// Declare a struct to define the values that sensor reading function should return
+struct BME280Readings
+{
+  float t;
+  float h;
+  float p;
+  bool valid;
+};
+
+// Declare a function to return sensor reading values
+BME280Readings readBME280();
+
+// Declare function to print things in serial monitor
+void printSerial(float t, float h, float p);
+// ==============================================================
+
+// ==============================================================
 //                           OLED DISPLAY
 // --------------------------------------------------------------
 #define SCREEN_WIDTH 128 // OLED display width, in pixels
@@ -118,6 +141,16 @@ void setup()
   sensors.begin();
 
   Serial.println("DS18B20 ready.");
+
+  // BME 280 sensor
+  Wire.begin(21, 22); // SDA, SCL
+  if (!bme.begin(0x76))
+  {
+    Serial.println("BME280 not found. Check wiring/address.");
+    while (1)
+      ;
+  }
+  Serial.println("BME280 ready.");
 
   // Initialize SPI with our selected pins
   SPI.begin(SD_SCK, SD_MISO, SD_MOSI, SD_CS);
