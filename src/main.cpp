@@ -211,10 +211,13 @@ void loop()
     lastRun = millis();
 
     // Get values from DHT22 sensor
-    DS18B20Readings readings = readDS18B20();
+    DS18B20Readings readingsDS18B20_1 = readDS18B20();
+
+    // Get values from BME280 sensor
+    BME280Readings readingsBME280 = readBME280();
 
     // Print DHT22 values in serial monitor
-    printSerial(readings.t);
+    printSerial(readingsDS18B20_1.t);
 
     printDateTime();
 
@@ -222,9 +225,9 @@ void loop()
     display.clearDisplay();
     printTitles();
 
-    if (readings.valid)
+    if (readingsDS18B20_1.valid)
     {
-      displayValues(readings.t);
+      displayValues(readingsDS18B20_1.t);
       display.setCursor(86, 16);
       display.print("SENSOR");
       display.setCursor(96, 24);
@@ -255,7 +258,7 @@ void loop()
 
     // Check if data is being read and saved
     // (Placed here because display prints inside this part of loop( ))
-    if (sdReady && rtcReady && readings.valid)
+    if (sdReady && rtcReady && readingsDS18B20_1.valid)
     {
       display.setCursor(0, 24);
       display.print("DATA");
@@ -278,9 +281,9 @@ void loop()
       // DS18B20Readings readings = readDS18B20();
 
       // Save data to SD Card
-      if (sdReady && rtcReady && readings.valid)
+      if (sdReady && rtcReady && readingsDS18B20_1.valid)
       {
-        saveToSd(readings.t, filePath);
+        saveToSd(readingsDS18B20_1.t, filePath);
       }
       else
       {
@@ -317,6 +320,25 @@ DS18B20Readings readDS18B20()
   float t = tempC;
 
   return {t, true};
+};
+
+BME280Readings readBME280()
+{
+  // Read temperature as Celsius (the default)
+  float t = bme.readTemperature();
+  // Read humidity (%)
+  float h = bme.readHumidity();
+  // Read pressure (divided by 100 to get hPa)
+  float p = bme.readPressure() / 100.0F;
+
+  // Check if any reads failed and exit early (to try again).
+  if (isnan(t) || isnan(h) || isnan(p))
+  {
+    Serial.println(F("Failed to read from DHT sensor!"));
+    return {0, 0, 0, false};
+  }
+
+  return {t, h, p, true};
 };
 
 void printSerial(float t)
