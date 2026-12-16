@@ -47,7 +47,7 @@ void createCSV(const char *filePath);
 // Append test data to CSV
 void appendCSV(const char *filePath);
 // Save sensor data to CSV
-void saveToSd(float t, const char *filePath);
+void saveToSd(float temperatureDS18B20_1, const char *filePath);
 
 // Check if card is inserted
 bool isSdCardPresent();
@@ -74,7 +74,7 @@ struct DS18B20Readings
 DS18B20Readings readDS18B20();
 
 // Declare function to print things in serial monitor
-void printSerial(float t);
+void printSerial(float temperatureDS18B20_1);
 // ==============================================================
 
 // ==============================================================
@@ -108,7 +108,7 @@ void printSerial(float t, float h, float p);
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
 
 void printTitles();
-void displayValues(float t);
+void displayValues(float temperatureDS18B20_1);
 void displayDateTime();
 
 // BITMAPS
@@ -228,16 +228,16 @@ void loop()
     if (readingsDS18B20_1.valid)
     {
       displayValues(readingsDS18B20_1.t);
-      display.setCursor(86, 16);
+      display.setCursor(86, 10);
       display.print("SENSOR");
-      display.setCursor(96, 24);
+      display.setCursor(96, 18);
       display.print("OK");
     }
     else
     {
-      display.setCursor(86, 16);
+      display.setCursor(86, 10);
       display.print("SENSOR");
-      display.setCursor(86, 24);
+      display.setCursor(86, 18);
       display.print("FAIL");
     };
 
@@ -246,12 +246,12 @@ void loop()
     // Check if SD card is inserted
     if (!isSdCardPresent())
     {
-      display.setCursor(0, 16);
+      display.setCursor(0, 10);
       display.print("NO CARD");
     }
     else
     {
-      display.setCursor(0, 16);
+      display.setCursor(0, 10);
       display.print("CARD");
       // display.print("CARD");
     }
@@ -260,15 +260,15 @@ void loop()
     // (Placed here because display prints inside this part of loop( ))
     if (sdReady && rtcReady && readingsDS18B20_1.valid)
     {
-      display.setCursor(0, 24);
+      display.setCursor(0, 18);
       display.print("DATA");
     }
 
     else
     {
-      display.setCursor(0, 24);
+      display.setCursor(0, 18);
       display.print("NO DATA");
-      display.drawBitmap(56, 16, warning, 15, 15, WHITE);
+      display.drawBitmap(56, 10, warning, 15, 15, WHITE);
     };
     // Display everything
     display.display();
@@ -341,10 +341,10 @@ BME280Readings readBME280()
   return {t, h, p, true};
 };
 
-void printSerial(float t)
+void printSerial(float temperatureDS18B20_1)
 {
   Serial.print(F("Temperature: "));
-  Serial.println(t);
+  Serial.println(temperatureDS18B20_1);
 };
 
 void initializeSD()
@@ -517,7 +517,7 @@ void createCSV(const char *filePath)
   }
 }
 
-void saveToSd(float t, const char *filePath)
+void saveToSd(float temperatureDS18B20_1, const char *filePath)
 {
   // Open file to append test measurements
   File file = SD.open(filePath, FILE_APPEND);
@@ -534,7 +534,7 @@ void saveToSd(float t, const char *filePath)
 
   file.print(getDateTime());
   file.print(",");
-  file.println(t, 2);
+  file.println(temperatureDS18B20_1, 2);
 
   file.close();
 
@@ -587,25 +587,25 @@ void i2cScanner()
 
 void printTitles()
 {
-  display.drawLine(0, 14, 128, 14, WHITE);
+  display.drawLine(0, 8, 128, 8, WHITE);
   // display.setCursor(53, 56);
   // display.print("H: ");
 
-  display.setCursor(0, 35);
+  display.setCursor(0, 28);
   display.print("Temp in ");
   display.write(247);
   display.print("C");
 
-  display.setCursor(64, 35);
+  display.setCursor(64, 28);
   display.print("Temp in ");
   display.write(247);
   display.print("F");
 
-  display.drawLine(0, 32, 128, 32, WHITE);
+  display.drawLine(0, 26, 128, 26, WHITE);
 
-  display.drawLine(62, 32, 62, 64, WHITE);
+  display.drawLine(62, 26, 62, 64, WHITE);
 
-  // display.drawLine(0, 54, 128, 54, WHITE);
+  // display.drawLine(0, 52, 128, 52, WHITE);
 }
 
 void displayValues(float t)
@@ -615,11 +615,11 @@ void displayValues(float t)
   // display.print(" %");
 
   display.setTextSize(2);
-  display.setCursor(0, 44);
+  display.setCursor(0, 37);
   display.print(t);
   // display.print("C");
 
-  display.setCursor(65, 44);
+  display.setCursor(65, 37);
   display.print((t * 9 / 5) + 32);
   // display.print("F");
 
