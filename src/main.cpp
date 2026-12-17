@@ -47,7 +47,7 @@ void createCSV(const char *filePath);
 // Append test data to CSV
 void appendCSV(const char *filePath);
 // Save sensor data to CSV
-void saveToSd(float temperatureDS18B20_1, const char *filePath);
+void saveToSd(float temperatureDS18B20_1, float temperatureBME280, float humidity, float pressure, const char *filePath);
 
 // Check if card is inserted
 bool isSdCardPresent();
@@ -74,7 +74,7 @@ struct DS18B20Readings
 DS18B20Readings readDS18B20();
 
 // Declare function to print things in serial monitor
-void printSerial(float temperatureDS18B20_1);
+void printSerialDS18B20(float temperatureDS18B20_1);
 // ==============================================================
 
 // ==============================================================
@@ -96,7 +96,7 @@ struct BME280Readings
 BME280Readings readBME280();
 
 // Declare function to print things in serial monitor
-void printSerial(float t, float h, float p);
+void printSerialBME280(float t, float h, float p);
 // ==============================================================
 
 // ==============================================================
@@ -108,7 +108,7 @@ void printSerial(float t, float h, float p);
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
 
 void printTitles();
-void displayValues(float temperatureDS18B20_1);
+void displayValues(float temperatureDS18B20, float temperatureBME280, float h, float p);
 void displayDateTime();
 
 // BITMAPS
@@ -212,12 +212,13 @@ void loop()
 
     // Get values from DHT22 sensor
     DS18B20Readings readingsDS18B20_1 = readDS18B20();
+    // Print DS18B20 values in serial monitor
+    printSerialDS18B20(readingsDS18B20_1.t);
 
     // Get values from BME280 sensor
     BME280Readings readingsBME280 = readBME280();
-
-    // Print DHT22 values in serial monitor
-    printSerial(readingsDS18B20_1.t);
+    // Print BME280 values in serial monitor
+    printSerialBME280(readingsBME280.t, readingsBME280.h, readingsBME280.p);
 
     printDateTime();
 
@@ -225,18 +226,18 @@ void loop()
     display.clearDisplay();
     printTitles();
 
-    if (readingsDS18B20_1.valid)
+    if (readingsDS18B20_1.valid && readingsBME280.valid)
     {
-      displayValues(readingsDS18B20_1.t);
+      displayValues(readingsDS18B20_1.t, readingsBME280.t, readingsBME280.h, readingsBME280.p);
       display.setCursor(86, 10);
-      display.print("SENSOR");
+      display.print("SENSORS");
       display.setCursor(96, 18);
       display.print("OK");
     }
     else
     {
       display.setCursor(86, 10);
-      display.print("SENSOR");
+      display.print("SENSORS");
       display.setCursor(86, 18);
       display.print("FAIL");
     };
@@ -252,7 +253,7 @@ void loop()
     else
     {
       display.setCursor(0, 10);
-      display.print("CARD");
+      display.print("CARD IN");
       // display.print("CARD");
     }
 
@@ -261,14 +262,14 @@ void loop()
     if (sdReady && rtcReady && readingsDS18B20_1.valid)
     {
       display.setCursor(0, 18);
-      display.print("DATA");
+      display.print("DATA SAVING");
     }
 
     else
     {
       display.setCursor(0, 18);
       display.print("NO DATA");
-      display.drawBitmap(56, 10, warning, 15, 15, WHITE);
+      display.drawBitmap(56, 10, warning, 13, 13, WHITE);
     };
     // Display everything
     display.display();
@@ -281,9 +282,9 @@ void loop()
       // DS18B20Readings readings = readDS18B20();
 
       // Save data to SD Card
-      if (sdReady && rtcReady && readingsDS18B20_1.valid)
+      if (sdReady && rtcReady && readingsDS18B20_1.valid && readingsBME280.valid)
       {
-        saveToSd(readingsDS18B20_1.t, filePath);
+        saveToSd(readingsDS18B20_1.t, readingsBME280.t, readingsBME280.h, readingsBME280.p, filePath);
       }
       else
       {
@@ -341,10 +342,20 @@ BME280Readings readBME280()
   return {t, h, p, true};
 };
 
-void printSerial(float temperatureDS18B20_1)
+void printSerialDS18B20(float temperatureDS18B20_1)
 {
   Serial.print(F("Temperature: "));
   Serial.println(temperatureDS18B20_1);
+};
+
+void printSerialBME280(float t, float h, float p)
+{
+  Serial.print(F("Temperature: "));
+  Serial.println(t);
+  Serial.print(F("Humidity: "));
+  Serial.println(h);
+  Serial.print(F("Pressure: "));
+  Serial.println(p);
 };
 
 void initializeSD()
@@ -507,7 +518,7 @@ void createCSV(const char *filePath)
 
       Serial.println("Creating CSV file...");
 
-      file.println("Date,Time,Temperature_C");
+      file.println("Date,Time,Temperature_DS18B20,Temperature_BME280,Humidity,AtmPressure");
 
       file.close();
 
@@ -517,7 +528,7 @@ void createCSV(const char *filePath)
   }
 }
 
-void saveToSd(float temperatureDS18B20_1, const char *filePath)
+void saveToSd(float temperatureDS18B20_1, float temperatureBME280, float humidity, float pressure, const char *filePath)
 {
   // Open file to append test measurements
   File file = SD.open(filePath, FILE_APPEND);
@@ -534,7 +545,13 @@ void saveToSd(float temperatureDS18B20_1, const char *filePath)
 
   file.print(getDateTime());
   file.print(",");
-  file.println(temperatureDS18B20_1, 2);
+  file.print(temperatureDS18B20_1, 2);
+  file.print(",");
+  file.print(temperatureBME280, 2);
+  file.print(",");
+  file.print(humidity);
+  file.print(",");
+  file.println(pressure);
 
   file.close();
 
@@ -592,47 +609,56 @@ void printTitles()
   // display.print("H: ");
 
   display.setCursor(0, 28);
-  display.print("Temp in ");
-  display.write(247);
-  display.print("C");
+  display.print(" Probe 1 ");
 
-  display.setCursor(64, 28);
-  display.print("Temp in ");
-  display.write(247);
-  display.print("F");
+  display.setCursor(0, 47);
+  display.print(" BME280 ");
+
+  display.setCursor(53, 28);
+  display.print("T:");
+  display.setCursor(53, 38);
+  display.print("T:");
+  display.setCursor(53, 47);
+  display.print("H:");
+  display.setCursor(53, 57);
+  display.print("P:");
+  // display.write(247);
+  // display.print("F");
+
+  display.drawLine(0, 36, 128, 36, WHITE);
 
   display.drawLine(0, 26, 128, 26, WHITE);
 
-  display.drawLine(62, 26, 62, 64, WHITE);
+  display.drawLine(50, 26, 50, 64, WHITE);
 
   // display.drawLine(0, 52, 128, 52, WHITE);
 }
 
-void displayValues(float t)
+void displayValues(float temperatureDS18B20, float temperatureBME280, float h, float p)
 {
   // display.setCursor(65, 56);
   // display.print(h);
   // display.print(" %");
 
-  display.setTextSize(2);
-  display.setCursor(0, 37);
-  display.print(t);
-  // display.print("C");
-
-  display.setCursor(65, 37);
-  display.print((t * 9 / 5) + 32);
-  // display.print("F");
-
   display.setTextSize(1);
 
-  // display.setCursor(0, 45);
-  // // display.print("P: ");
-  // display.print(p);
-  // display.print("hPa");
-  // display.setCursor(65, 45);
-  // // display.print("P: ");
-  // display.print(p * 0.01450377);
-  // display.print("psi");
+  display.setCursor(67, 28);
+  display.print(temperatureDS18B20);
+  display.write(247);
+  display.print("C");
+
+  display.setCursor(67, 38);
+  display.print(temperatureBME280);
+  display.write(247);
+  display.print("C");
+
+  display.setCursor(67, 47);
+  display.print(h);
+  display.print("%");
+
+  display.setCursor(67, 57);
+  display.print(p);
+  display.print("hPa");
 }
 
 bool isSdCardPresent()
